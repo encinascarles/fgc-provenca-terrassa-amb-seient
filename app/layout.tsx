@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -12,9 +12,31 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const TITLE = "Terrassa amb seient";
+const DESCRIPTION =
+  "Pròxim tren a Provença que et porta a Terrassa sense aixecar-te.";
+
 export const metadata: Metadata = {
-  title: "Terrassa amb seient",
-  description: "Pròxim tren a Provença que et porta a Terrassa sense aixecar-te.",
+  title: TITLE,
+  description: DESCRIPTION,
+  applicationName: TITLE,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    locale: "ca_ES",
+    type: "website",
+    siteName: TITLE,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0a0a",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({
