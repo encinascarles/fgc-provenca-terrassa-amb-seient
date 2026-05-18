@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Terrassa amb seient
 
-## Getting Started
+Web que t'indica quin tren agafar a **Provença** en sentit Plaça Catalunya per
+asseure't durant la parada terminal i tornar cap a **Terrassa N. U.** sense
+haver d'aixecar-te. Es recalcula sol indefinidament.
 
-First, run the development server:
+## Com funciona
+
+Tot es deriva del **GTFS oficial de FGC** ([Dades Obertes FGC](https://dadesobertes.fgc.cat)):
+
+1. Al build, descarrega `routes.txt`, `trips.txt`, `stop_times.txt`, `stops.txt`,
+   `calendar_dates.txt` i pre-calcula un mapa de "rebots": per a cada trip que
+   **surt** d'una via concreta de PC (PC1, PC2, ...) com a S1 cap a Terrassa,
+   busca el trip que **acaba** a la mateixa via 1-10 minuts abans. Aquest és el
+   rebot — mateix vehicle físic.
+2. Indexa el resultat per `service_id` (variant operativa) i el guarda a
+   `public/rebot-map.json` per ser servit estàticament.
+
+Al runtime:
+
+- El navegador descarrega `public/rebot-map.json` (cache HTTP).
+- Cada 60s consulta `/api/delays`, que retorna els retards reals processats des
+  del feed [`trip-updates-gtfs_realtime`](https://dadesobertes.fgc.cat/explore/dataset/trip-updates-gtfs_realtime/).
+- Cada 10s recalcula les properes opcions al client amb el rellotge actual.
+
+Cap re-càlcul al servidor després del primer hit. La pàgina pot quedar oberta
+indefinidament i va promocionant les properes opcions sola.
+
+## Setup local
 
 ```bash
+npm install
+npm run build-data   # descarrega GTFS i pre-calcula rebot-map.json
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Obre [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuració
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+A `scripts/build-rebot-map.mjs`:
 
-## Learn More
+- `TARGET_ROUTE` — `"S1"` per defecte. Canvia per `"S2"` (Sabadell), etc.
+- `TARGET_HEADSIGN_KEYWORD` — `"Terrassa"`. Filtra el destí final.
+- `TERMINAL_STATION` — `"PC"` (Plaça Catalunya). Estació on es fa el rebot.
+- `USER_STATION` — `"PR"` (Provença). Estació on espera l'usuari.
+- `MIN_REBOT_MIN`/`MAX_REBOT_MIN` — finestra de temps de rebot vàlid (1-10 min).
 
-To learn more about Next.js, take a look at the following resources:
+Després de canviar, torna a executar `npm run build-data`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy a Vercel
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Connecta el repo a [vercel.com/new](https://vercel.com/new).
+2. Framework: Next.js (detectat automàticament).
+3. Build command: `npm run build` (ja inclou el `build-data`).
+4. Cap variable d'entorn necessària.
 
-## Deploy on Vercel
+Cada deploy descarrega el GTFS més recent. Per refrescar entre deploys, configura
+un cron job a Vercel que faci un re-deploy diari.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Endpoints utilitzats (oficials, sense autenticació)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `https://dadesobertes.fgc.cat/api/explore/v2.1/catalog/datasets/gtfs_zip/files/<id>`
+- `https://fgc.opendatasoft.com/api/explore/v2.1/catalog/datasets/trip-updates-gtfs_realtime/exports/json`
+
+## Limitacions conegudes
+
+- En cas d'incidència operativa (avaria, freqüència alterada) FGC pot reassignar
+  vehicles a serveis diferents. El GTFS-RT trip-updates compensa retards puntuals
+  però no aquestes re-assignacions de fons.
+- Validació empírica en una franja midday: 9/12 confirmacions de rebot del mateix
+  vehicle físic (els 3 fallits eren pèrdues de polling de 30s, no errors del
+  matching).
